@@ -31,7 +31,7 @@ func main() {
 	mux.Handle("/", http.FileServer(http.Dir("./web")))
 	mux.HandleFunc("POST /notify", handleNotify)
 
-	http.ListenAndServe(":8080", mux)
+	slog.Info(http.ListenAndServe(":8080", mux).Error())
 }
 
 func handleNotify(w http.ResponseWriter, r *http.Request) {
