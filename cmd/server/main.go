@@ -26,12 +26,17 @@ func main() {
 	mux := http.NewServeMux()
 	wp.RegisterWPHandlers(mux)
 
-	slog.Info("Starting service on port 8080")
+	port := os.Getenv("MN_PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	slog.Info("Starting service on port " + port)
 
 	mux.Handle("/", http.FileServer(http.Dir("./web")))
 	mux.HandleFunc("POST /notify", handleNotify)
 
-	slog.Info(http.ListenAndServe(":8080", mux).Error())
+	slog.Info(http.ListenAndServe(":"+port, mux).Error())
 }
 
 func handleNotify(w http.ResponseWriter, r *http.Request) {
@@ -40,12 +45,6 @@ func handleNotify(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-
-	// err := json.NewDecoder(r.Body).Decode(&n)
-	// if err != nil {
-	// 	http.Error(w, err.Error(), http.StatusBadRequest)
-	// 	return
-	// }
 
 	n = notify.Notification{
 		Title:   r.FormValue("title"),
