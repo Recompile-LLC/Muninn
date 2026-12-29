@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Muninn</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"></script>
+</head>
+<body>
+  <h1>Muninn test</h1>
+
+  <button id="subscribe" disabled>Enable notifications</button>
+  <p id="subscribe-status"></p>
+
+  <form hx-post="/notify" hx-target="#notify-status">
+    <p><label>Title <input name="title" value="Hello" required></label></p>
+    <p><label>Message <input name="message" value="From Muninn"></label></p>
+    <p><label>Delay (seconds) <input name="delay" type="number" min="0" value="5"></label></p>
+    <button>Send</button>
+  </form>
+  <p id="notify-status"></p>
+
+  <script>
+    const button = document.querySelector('#subscribe');
+    const status = document.querySelector('#subscribe-status');
+    let publicKey;
+
+    // The browser wants the key as bytes, not base64url text
+    function toBytes(base64url) {
+      const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+      return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+    }
+
+    async function setup() {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        status.textContent = 'Push is not available here. On iPhone, add to Home Screen first.';
+        return;
+      }
+      await navigator.serviceWorker.register('/sw.js');
+      const res = await fetch('/vapid_public_key');
+      publicKey = toBytes((await res.text()).trim());
+      button.disabled = false;
+    }
+
+    button.addEventListener('click', async () => {
+      try {
+        if (await Notification.requestPermission() !== 'granted') {
+          status.textContent = 'Permission not granted.';
+          return;
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: publicKey,
+        });
+        const res = await fetch('/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(subscription),
+        });
+        status.textContent = res.ok ? 'Subscribed.' : `Server said ${res.status}`;
+      } catch (err) {
+        status.textContent = err.message;
+      }
+    });
+
+    setup().catch(err => status.textContent = err.message);
+  </script>
+</body>
+</html>

@@ -1,5 +1,0 @@
-package pwa
-
-func Notify() {
-
-}

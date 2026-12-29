@@ -1,4 +1,4 @@
-package pwa
+package wp
 
 import (
 	"errors"
@@ -9,6 +9,8 @@ import (
 
 	wp "github.com/SherClockHolmes/webpush-go"
 )
+
+var vapidKeys VAPIDKeys
 
 type VAPIDKeys struct {
 	PrivateKey string `json:"vapid_private_key"`
@@ -22,9 +24,15 @@ func (v VAPIDKeys) isEmpty() bool {
 // LoadVAPIDKeys loads or generates VAPID Keys. Checks Environment, then Files, finally creating and saving new ones.
 // if none can be found.
 func LoadVAPIDKeys() (VAPIDKeys, error) {
+
+	if !vapidKeys.isEmpty() {
+		return vapidKeys, nil
+	}
+
 	// Check Environment
 	keys := loadKeysFromEnvironment()
 	if !keys.isEmpty() {
+		vapidKeys = keys
 		return keys, nil
 	}
 
@@ -33,6 +41,7 @@ func LoadVAPIDKeys() (VAPIDKeys, error) {
 	if err != nil {
 		return VAPIDKeys{}, err
 	} else if !keys.isEmpty() {
+		vapidKeys = keys
 		return keys, nil
 	}
 
@@ -50,6 +59,7 @@ func LoadVAPIDKeys() (VAPIDKeys, error) {
 		return VAPIDKeys{}, err
 	}
 
+	vapidKeys = keys
 	return keys, nil
 }
 
@@ -97,13 +107,11 @@ func saveKeys(keys VAPIDKeys) error {
 
 	err := os.WriteFile(privateDir, []byte(keys.PrivateKey), 0600)
 	if err != nil {
-		slog.Info("Hello, World 1")
 		return err
 	}
 
 	err = os.WriteFile(publicDir, []byte(keys.PublicKey), 0600)
 	if err != nil {
-		slog.Info("Hello, World 1")
 		return err
 	}
 

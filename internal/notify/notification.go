@@ -1,7 +1,7 @@
-package pwa
+package notify
 
 type Notification struct {
 	Title   string `json:"title"`
 	Message string `json:"message"`
-	Link    string `json:"link"`
+	Delay   int    `json:"delay"`
 }

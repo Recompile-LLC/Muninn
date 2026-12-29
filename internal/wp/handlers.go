@@ -1,0 +1,39 @@
+package wp
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+
+	"github.com/SherClockHolmes/webpush-go"
+)
+
+var UserSub webpush.Subscription
+
+func RegisterWPHandlers(mux *http.ServeMux) {
+	mux.HandleFunc("GET /vapid_public_key", handleVapidPublicKey)
+	mux.HandleFunc("POST /subscribe", handleSubscribe)
+}
+
+func handleVapidPublicKey(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	fmt.Fprintln(w, vapidKeys.PublicKey)
+}
+
+func handleSubscribe(w http.ResponseWriter, r *http.Request) {
+	s := webpush.Subscription{}
+
+	err := json.NewDecoder(r.Body).Decode(&s)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Verify Subscription
+	if s.Endpoint == "" || s.Keys.Auth == "" || s.Keys.P256dh == "" {
+		http.Error(w, "Invalid Subscription", http.StatusBadRequest)
+		return
+	}
+
+	UserSub = s
+}
