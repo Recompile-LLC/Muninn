@@ -2,6 +2,7 @@ package utils
 
 import (
 	"os"
+	"strings"
 )
 
 // LoadEnvironmentValue attempts to load a value from the environment then from an _FILE alternative if available.
@@ -22,5 +23,5 @@ func LoadEnvironmentValue(name string) (string, error) {
 		return "", err
 	}
 
-	return string(data), err
+	return strings.TrimSpace(string(data)), err
 }

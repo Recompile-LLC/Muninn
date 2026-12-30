@@ -2,6 +2,7 @@ package wp
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"app.recompile.muninn/internal/notify"
 	"github.com/SherClockHolmes/webpush-go"
@@ -18,9 +19,26 @@ func (s Notifier) Send(n notify.Notification) error {
 		return err
 	}
 
-	_, err = webpush.SendNotification(bytes, &UserSub, &s.Options)
+	response, err := webpush.SendNotification(bytes, &UserSub, &s.Options)
 	if err != nil {
 		return err
+	}
+
+	defer response.Body.Close()
+
+	switch response.StatusCode {
+	case 200, 201:
+		// Valid
+	case 401, 403:
+		return ErrVapidDenied
+	case 404, 410:
+		return ErrSubscriptionInvalid
+	case 413:
+		return ErrNotificationTooLarge
+	case 429, 500:
+		return ErrWPServerError
+	default:
+		return fmt.Errorf("Unexpected Response From WebPush Service: %d", response.StatusCode)
 	}
 
 	return nil

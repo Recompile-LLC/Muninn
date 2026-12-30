@@ -15,7 +15,7 @@ var notifier notify.Notifier
 func main() {
 	opt, err := wp.LoadPWAOptions()
 	if err != nil {
-		slog.Error("Failed to load VAPID Keys", "Error", err)
+		slog.Error("Failed to load Required WebPush Information", "Error", err)
 		os.Exit(1)
 	}
 
@@ -54,5 +54,9 @@ func handleNotify(w http.ResponseWriter, r *http.Request) {
 
 	time.Sleep(time.Duration(n.Delay) * time.Second)
 
-	notifier.Send(n)
+	err := notifier.Send(n)
+	if err != nil {
+		slog.Error("Error sending message: ", "error", err.Error())
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}
 }
