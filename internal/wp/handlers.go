@@ -2,6 +2,7 @@ package wp
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -23,8 +24,16 @@ func handleVapidPublicKey(w http.ResponseWriter, r *http.Request) {
 func handleSubscribe(w http.ResponseWriter, r *http.Request) {
 	s := webpush.Subscription{}
 
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+
 	err := json.NewDecoder(r.Body).Decode(&s)
 	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			http.Error(w, tooBig.Error(), http.StatusRequestEntityTooLarge)
+			return
+		}
+
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
