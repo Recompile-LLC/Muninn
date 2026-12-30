@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"errors"
 	"os"
 	"strings"
 )
@@ -15,7 +16,7 @@ func LoadEnvironmentValue(name string) (string, error) {
 	// Load _FILE variation
 	path := os.Getenv(name + "_FILE")
 	if path == "" {
-		return "", ErrorNotInEnvironment
+		return "", ErrNotInEnvironment
 	}
 
 	data, err := os.ReadFile(path)
@@ -24,4 +25,18 @@ func LoadEnvironmentValue(name string) (string, error) {
 	}
 
 	return strings.TrimSpace(string(data)), err
+}
+
+func LoadEnvironmentValueOrDefault(name string, def string) (string, error) {
+	value, err := LoadEnvironmentValue(name)
+
+	if err != nil {
+		if errors.Is(err, ErrNotInEnvironment) {
+			return def, nil
+		}
+
+		return "", err
+	}
+
+	return value, nil
 }
