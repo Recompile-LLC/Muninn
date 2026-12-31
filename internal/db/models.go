@@ -5,8 +5,27 @@
 package db
 
 import (
+	"database/sql"
 	"time"
 )
+
+type Message struct {
+	ID        int64
+	SourceID  sql.NullString
+	Title     string
+	Body      string
+	Link      string
+	Priority  int64
+	GroupKey  string
+	CreatedAt time.Time
+}
+
+type Source struct {
+	ID        string
+	Name      string
+	TokenHash string
+	CreatedAt time.Time
+}
 
 type User struct {
 	ID          int64
@@ -21,6 +40,13 @@ type User struct {
 type UserGroup struct {
 	UserID    int64
 	GroupName string
+}
+
+type UserMessage struct {
+	UserID      int64
+	MessageID   int64
+	ReadAt      sql.NullTime
+	DismissedAt sql.NullTime
 }
 
 type UserSession struct {
