@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.1-0.20260422052225-76cc00f5ac2d
 	github.com/coreos/go-oidc/v3 v3.22.0
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/pressly/goose/v3 v3.30.2
 	golang.org/x/oauth2 v0.38.0
 	modernc.org/sqlite v1.64.0

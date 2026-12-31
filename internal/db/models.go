@@ -22,3 +22,9 @@ type UserGroup struct {
 	UserID    int64
 	GroupName string
 }
+
+type UserSession struct {
+	TokenHash string
+	UserID    int64
+	Expiry    time.Time
+}

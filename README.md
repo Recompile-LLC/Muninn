@@ -18,3 +18,4 @@
 | MN_OIDC_ISSUER_URL    | Yes      | The URL of the OIDC issuer.                                      |
 | MN_OIDC_CLIENT_ID     | Yes      | The Client ID of Muninn for the OIDC issuer.                     |
 | MN_OIDC_CLIENT_SECRET | Yes      | The Client Secret for Muninn for the OIDC issuer.                |
+| MN_AUTH_TTL           | No       | How long Auth tokens exist for in seconds. Default `3600`        |

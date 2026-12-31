@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 
 	"app.recompile.muninn/internal/config"
@@ -11,21 +12,23 @@ import (
 )
 
 type Authentication struct {
-	db            db.Queries
+	db            *sql.DB
+	queries       db.Queries
 	oidcConfig    config.OIDC
 	secureCookies bool
 	provider      *oidc.Provider
 	oauthConfig   oauth2.Config
 }
 
-func NewAuthentication(queries db.Queries, conf config.Config) (Authentication, error) {
+func NewAuthentication(sdb *sql.DB, queries db.Queries, conf config.Config) (Authentication, error) {
 	provider, err := oidc.NewProvider(context.Background(), conf.OIDC.IssuerURL)
 	if err != nil {
 		return Authentication{}, err
 	}
 
 	return Authentication{
-		db:            queries,
+		db:            sdb,
+		queries:       queries,
 		oidcConfig:    conf.OIDC,
 		secureCookies: strings.HasPrefix(conf.Server.PublicURL, "https://"),
 		provider:      provider,

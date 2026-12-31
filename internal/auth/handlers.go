@@ -1,10 +1,15 @@
 package auth
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"time"
 
+	"app.recompile.muninn/internal/db"
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/go-chi/chi/v5"
 	"golang.org/x/oauth2"
 )
 
@@ -12,11 +17,12 @@ const (
 	stateCookie    = "mn_oidc_state"
 	nonceCookie    = "mn_oidc_nonce"
 	verifierCookie = "mn_oidc_verifier"
+	sessionCookie  = "mn_oidc_session"
 )
 
-func (a Authentication) RegisterAuthHandlers(mux *http.ServeMux) {
-	mux.HandleFunc("GET /auth/login", a.handleLogin)
-	mux.HandleFunc("GET /auth/callback", a.handleCallback)
+func (a Authentication) RegisterAuthHandlers(router chi.Router) {
+	router.HandleFunc("GET /auth/login", a.handleLogin)
+	router.HandleFunc("GET /auth/callback", a.handleCallback)
 }
 
 func (a Authentication) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +61,7 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 	// Swap code for tokens
 	token, err := a.oauthConfig.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(verifier.Value))
 	if err != nil {
-		slog.Error("OIDC code exchange failed", "error", err)
+		slog.Error("OIDC code exchange failed", "Error", err)
 		http.Error(w, "Login failed", http.StatusUnauthorized)
 		return
 	}
@@ -69,7 +75,7 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	idToken, err := a.provider.Verifier(&oidc.Config{ClientID: a.oidcConfig.ClientID}).Verify(ctx, rawIDToken)
 	if err != nil || idToken.Nonce != nonce.Value {
-		slog.Error("OIDC ID token rejected", "error", err)
+		slog.Error("OIDC ID token rejected", "Error", err)
 		http.Error(w, "Login failed", http.StatusUnauthorized)
 		return
 	}
@@ -82,8 +88,14 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 		Groups        []string `json:"groups"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
-		slog.Error("OIDC claims could not be read", "error", err)
+		slog.Error("OIDC claims could not be read", "Error", err)
 		http.Error(w, "Login failed", http.StatusUnauthorized)
+		return
+	}
+
+	if claims.Email == "" {
+		slog.Warn("User Authorized with no Email")
+		http.Error(w, "Login failed - Accounts must include an email", http.StatusUnauthorized)
 		return
 	}
 
@@ -92,9 +104,39 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 	a.clearLoginCookie(w, nonceCookie)
 	a.clearLoginCookie(w, verifierCookie)
 
-	// TODO: find or create the user, start a session, then redirect to "/".
-	slog.Info("Logged in", "subject", idToken.Subject, "name", claims.Name, "groups", claims.Groups)
-	w.Write([]byte("Hello " + claims.Name))
+	// Add / Fetch user from database
+	user, err := a.upsertUser(r.Context(), idToken.Issuer, idToken.Subject, claims.Email, claims.Name, claims.Groups)
+	if err != nil {
+		slog.Error("Failed to upsert user into database", "Error", err)
+		http.Error(w, "Failed to login user", http.StatusInternalServerError)
+		return
+	}
+
+	mnToken := oauth2.GenerateVerifier()
+	mnTokenHash := sha256.Sum256([]byte(mnToken))
+
+	err = a.queries.CreateUserSession(r.Context(), db.CreateUserSessionParams{
+		UserID:    user.ID,
+		TokenHash: hex.EncodeToString(mnTokenHash[:]),
+		Expiry:    time.Now().Add(time.Second * time.Duration(a.oidcConfig.AuthTTL)).UTC(),
+	})
+	if err != nil {
+		slog.Error("Failed to create user session", "Error", err)
+		http.Error(w, "Failed to login user", http.StatusInternalServerError)
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    mnToken,
+		Path:     "/",
+		MaxAge:   a.oidcConfig.AuthTTL,
+		HttpOnly: true,
+		Secure:   a.secureCookies,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	http.Redirect(w, r, "/", http.StatusFound)
 }
 
 func (a Authentication) setLoginCookie(w http.ResponseWriter, name string, value string) {

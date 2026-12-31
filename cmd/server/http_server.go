@@ -7,16 +7,27 @@ import (
 	"time"
 
 	"app.recompile.muninn/internal/notify"
+	"github.com/go-chi/chi/v5"
 )
 
 func (s *Server) startHTTPService() {
+	files := http.FileServer(http.Dir("./web"))
+
+	// Public
+	s.auth.RegisterAuthHandlers(s.router)
+	s.router.Handle("/*", files)
+
+	// Protected
+	s.router.Group(func(r chi.Router) {
+		r.Use(s.auth.AuthMiddleware)
+		r.Get("/", files.ServeHTTP)
+		r.Post("/notify", s.handleNotify)
+		s.web.RegisterWPHandlers(r)
+	})
+
 	port := strconv.Itoa(s.config.Server.Port)
 	slog.Info("Starting service on port " + port)
-
-	s.mux.Handle("/", http.FileServer(http.Dir("./web")))
-	s.mux.HandleFunc("POST /notify", s.handleNotify)
-
-	slog.Info(http.ListenAndServe(":"+port, s.mux).Error())
+	slog.Error(http.ListenAndServe(":"+port, s.router).Error())
 }
 
 func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {

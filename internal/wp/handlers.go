@@ -7,13 +7,14 @@ import (
 	"net/http"
 
 	"github.com/SherClockHolmes/webpush-go"
+	"github.com/go-chi/chi/v5"
 )
 
 var UserSub webpush.Subscription
 
-func (web WebPush) RegisterWPHandlers(mux *http.ServeMux) {
-	mux.HandleFunc("GET /vapid_public_key", web.handleVapidPublicKey)
-	mux.HandleFunc("POST /subscribe", web.handleSubscribe)
+func (web WebPush) RegisterWPHandlers(router chi.Router) {
+	router.HandleFunc("GET /vapid_public_key", web.handleVapidPublicKey)
+	router.HandleFunc("POST /subscribe", web.handleSubscribe)
 }
 
 func (web WebPush) handleVapidPublicKey(w http.ResponseWriter, r *http.Request) {

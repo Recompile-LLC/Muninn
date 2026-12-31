@@ -12,7 +12,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-func (s *Server) connectDatabase() *sql.DB {
+func (s *Server) connectDatabase() {
 	// Connect to Database
 	conn, err := sql.Open("sqlite", s.config.Server.DataDir+"/muninn.db?_foreign_keys=on&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
 	if err != nil {
@@ -37,6 +37,6 @@ func (s *Server) connectDatabase() *sql.DB {
 		slog.Info(value.String())
 	}
 
+	s.db = conn
 	s.queries = *db.New(conn)
-	return conn
 }
