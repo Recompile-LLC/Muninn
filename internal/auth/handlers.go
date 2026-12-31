@@ -21,8 +21,9 @@ const (
 )
 
 func (a Authentication) RegisterAuthHandlers(router chi.Router) {
-	router.HandleFunc("GET /auth/login", a.handleLogin)
-	router.HandleFunc("GET /auth/callback", a.handleCallback)
+	router.Get("/auth/login", a.handleLogin)
+	router.Get("/auth/callback", a.handleCallback)
+	router.Post("/auth/logout", a.handleLogout)
 }
 
 func (a Authentication) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -137,6 +138,29 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 	})
 
 	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+func (a Authentication) handleLogout(w http.ResponseWriter, r *http.Request) {
+	session, err := a.getUserSession(r)
+	if err != nil {
+		http.Redirect(w, r, "/auth/login", http.StatusFound)
+		return
+	}
+
+	err = a.queries.DeleteUserSession(r.Context(), session.TokenHash)
+	if err != nil {
+		slog.Error("Failed to delete user session from database", "error", err)
+		http.Error(w, "Failed to logout user", http.StatusInternalServerError)
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:   sessionCookie,
+		Path:   "/",
+		MaxAge: -1,
+	})
+
+	http.Redirect(w, r, "/auth/login", http.StatusFound)
 }
 
 func (a Authentication) setLoginCookie(w http.ResponseWriter, name string, value string) {

@@ -13,6 +13,9 @@ import (
 func (s *Server) startHTTPService() {
 	files := http.FileServer(http.Dir("./web"))
 
+	cop := http.NewCrossOriginProtection()
+	s.router.Use(cop.Handler)
+
 	// Public
 	s.auth.RegisterAuthHandlers(s.router)
 	s.router.Handle("/*", files)

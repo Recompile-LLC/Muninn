@@ -50,3 +50,33 @@ func (q *Queries) SessionWithToken(ctx context.Context, tokenHash string) (UserS
 	err := row.Scan(&i.TokenHash, &i.UserID, &i.Expiry)
 	return i, err
 }
+
+const userAndSessionFromToken = `-- name: UserAndSessionFromToken :one
+SELECT user.id, user.subject, user.issuer, user.email, user.display_name, user.is_admin, user.created_at, user_session.token_hash, user_session.user_id, user_session.expiry
+FROM User_Session
+JOIN User ON User_Session."user_id" = User."id"
+WHERE User_Session."token_hash" = ?
+`
+
+type UserAndSessionFromTokenRow struct {
+	User        User
+	UserSession UserSession
+}
+
+func (q *Queries) UserAndSessionFromToken(ctx context.Context, tokenHash string) (UserAndSessionFromTokenRow, error) {
+	row := q.db.QueryRowContext(ctx, userAndSessionFromToken, tokenHash)
+	var i UserAndSessionFromTokenRow
+	err := row.Scan(
+		&i.User.ID,
+		&i.User.Subject,
+		&i.User.Issuer,
+		&i.User.Email,
+		&i.User.DisplayName,
+		&i.User.IsAdmin,
+		&i.User.CreatedAt,
+		&i.UserSession.TokenHash,
+		&i.UserSession.UserID,
+		&i.UserSession.Expiry,
+	)
+	return i, err
+}
