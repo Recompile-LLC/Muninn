@@ -3,132 +3,77 @@ package wp
 import (
 	"errors"
 	"io/fs"
-	"log/slog"
 	"os"
 	"strings"
 
+	"app.recompile.muninn/internal/config"
 	wp "github.com/SherClockHolmes/webpush-go"
 )
 
-var vapidKeys VAPIDKeys
-
-type VAPIDKeys struct {
-	PrivateKey string `json:"vapid_private_key"`
-	PublicKey  string `json:"vapid_public_key"`
-}
-
-func (v VAPIDKeys) isEmpty() bool {
-	return v.PrivateKey == "" || v.PublicKey == ""
-}
-
-// LoadVAPIDKeys loads or generates VAPID Keys. Checks Environment, then Files, finally creating and saving new ones.
-// if none can be found.
-func LoadVAPIDKeys() (VAPIDKeys, error) {
-
-	if !vapidKeys.isEmpty() {
-		return vapidKeys, nil
+func NewConfig(conf config.WebPush) (config.WebPush, error) {
+	// Check if keys are already set by environment
+	if conf.VapidPrivateKey != "" && conf.VapidPublicKey != "" {
+		return conf, nil
+	} else if conf.VapidPrivateKey != "" || conf.VapidPublicKey != "" {
+		return conf, ErrMismatchedVapidConfiguration
 	}
 
-	// Check Environment
-	keys := loadKeysFromEnvironment()
-	if !keys.isEmpty() {
-		vapidKeys = keys
-		return keys, nil
+	// Check that both file directories are set
+	if conf.VapidPrivateKeyFile == "" || conf.VapidPublicKeyFile == "" {
+		return conf, ErrMissingVapidConfiguration
 	}
 
-	// Check Files
-	keys, err := loadKeysFromFile()
+	// Check if keys exist in a file
+	private, public, err := loadKeysFromFile(conf.VapidPrivateKeyFile, conf.VapidPublicKeyFile)
 	if err != nil {
-		return VAPIDKeys{}, err
-	} else if !keys.isEmpty() {
-		vapidKeys = keys
-		return keys, nil
+		return conf, err
+	} else if private != "" && public != "" {
+		conf.VapidPrivateKey = private
+		conf.VapidPublicKey = public
+		return conf, nil
 	}
 
-	slog.Info("Creating new VAPIDKeys")
-
-	// Create new Keys
-	keys, err = createKeys()
+	private, public, err = wp.GenerateVAPIDKeys()
 	if err != nil {
-		return VAPIDKeys{}, err
+		return conf, err
 	}
 
-	// Save the newly created keys
-	err = saveKeys(keys)
+	err = saveKeys(private, public, conf.VapidPrivateKeyFile, conf.VapidPublicKeyFile)
 	if err != nil {
-		return VAPIDKeys{}, err
+		return conf, err
 	}
 
-	vapidKeys = keys
-	return keys, nil
+	conf.VapidPrivateKey = private
+	conf.VapidPublicKey = public
+	return conf, err
 }
 
-func loadKeysFromEnvironment() VAPIDKeys {
-	return VAPIDKeys{
-		PrivateKey: os.Getenv("MN_VAPID_PRIVATE_KEY"),
-		PublicKey:  os.Getenv("MN_VAPID_PUBLIC_KEY"),
-	}
-}
-
-func loadKeysFromFile() (VAPIDKeys, error) {
-	privatePath, publicPath := keyFileDirs()
-
+func loadKeysFromFile(privatePath string, publicPath string) (private string, public string, err error) {
 	privateData, err := os.ReadFile(privatePath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return VAPIDKeys{}, err
+		return "", "", err
 	}
 
 	publicData, err := os.ReadFile(publicPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return VAPIDKeys{}, err
+		return "", "", err
 	}
 
-	return VAPIDKeys{
-		PrivateKey: strings.TrimSpace(string(privateData)),
-		PublicKey:  strings.TrimSpace(string(publicData)),
-	}, nil
+	return strings.TrimSpace(string(privateData)),
+		strings.TrimSpace(string(publicData)),
+		nil
 }
 
-func createKeys() (VAPIDKeys, error) {
-	private, public, err := wp.GenerateVAPIDKeys()
-
-	if err != nil {
-		return VAPIDKeys{}, err
-	}
-
-	return VAPIDKeys{
-		PrivateKey: private,
-		PublicKey:  public,
-	}, nil
-}
-
-func saveKeys(keys VAPIDKeys) error {
-	privateDir, publicDir := keyFileDirs()
-
-	err := os.WriteFile(privateDir, []byte(keys.PrivateKey), 0600)
+func saveKeys(private string, public string, privateDir string, publicDir string) error {
+	err := os.WriteFile(privateDir, []byte(private), 0600)
 	if err != nil {
 		return err
 	}
 
-	err = os.WriteFile(publicDir, []byte(keys.PublicKey), 0600)
+	err = os.WriteFile(publicDir, []byte(public), 0600)
 	if err != nil {
 		return err
 	}
 
 	return nil
-}
-
-// keyFileDirs Gets locations for secret vapid key files, providing a default if overrides are not found.
-func keyFileDirs() (private string, public string) {
-	privatePath := os.Getenv("MN_VAPID_PRIVATE_KEY_FILE")
-	if privatePath == "" {
-		privatePath = "/data/.mn_vapid_private_key"
-	}
-
-	publicPath := os.Getenv("MN_VAPID_PUBLIC_KEY_FILE")
-	if publicPath == "" {
-		publicPath = "/data/.mn_vapid_public_key"
-	}
-
-	return privatePath, publicPath
 }
