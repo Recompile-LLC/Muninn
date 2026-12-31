@@ -11,17 +11,17 @@ import (
 
 var UserSub webpush.Subscription
 
-func RegisterWPHandlers(mux *http.ServeMux) {
-	mux.HandleFunc("GET /vapid_public_key", handleVapidPublicKey)
-	mux.HandleFunc("POST /subscribe", handleSubscribe)
+func (web WebPush) RegisterWPHandlers(mux *http.ServeMux) {
+	mux.HandleFunc("GET /vapid_public_key", web.handleVapidPublicKey)
+	mux.HandleFunc("POST /subscribe", web.handleSubscribe)
 }
 
-func handleVapidPublicKey(w http.ResponseWriter, r *http.Request) {
+func (web WebPush) handleVapidPublicKey(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprintln(w, vapidKeys.PublicKey)
+	fmt.Fprintln(w, web.Config.VapidPublicKey)
 }
 
-func handleSubscribe(w http.ResponseWriter, r *http.Request) {
+func (web WebPush) handleSubscribe(w http.ResponseWriter, r *http.Request) {
 	s := webpush.Subscription{}
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)

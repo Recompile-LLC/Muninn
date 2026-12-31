@@ -3,22 +3,28 @@ package main
 import (
 	"log/slog"
 	"net/http"
-	"os"
+	"strconv"
 	"time"
 
 	"app.recompile.muninn/internal/notify"
 	"app.recompile.muninn/internal/wp"
 )
 
-func (s Server) startHTTPService() {
+func (s *Server) startHTTPService() {
 	mux := http.NewServeMux()
-	wp.RegisterWPHandlers(mux)
 
-	port := os.Getenv("MN_PORT")
-	if port == "" {
-		port = "8080"
+	web := wp.WebPush{
+		Config: s.config.WebPush,
 	}
 
+	// TODO: Remove Once Notifiers Are Setup Properly
+	s.notifier = wp.Notifier{
+		Options: web.Options(),
+	}
+
+	web.RegisterWPHandlers(mux)
+
+	port := strconv.Itoa(s.config.Server.Port)
 	slog.Info("Starting service on port " + port)
 
 	mux.Handle("/", http.FileServer(http.Dir("./web")))
@@ -27,7 +33,7 @@ func (s Server) startHTTPService() {
 	slog.Info(http.ListenAndServe(":"+port, mux).Error())
 }
 
-func (s Server) handleNotify(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {
 	n := notify.Notification{}
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
