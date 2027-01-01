@@ -14,7 +14,7 @@ type authContextKey string
 
 const userContextKey authContextKey = "mn_user_context_key"
 
-func (a Service) AuthMiddleware(next http.Handler) http.Handler {
+func (a Service) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, session, err := a.getUserAndSession(r)
 		if err != nil {
@@ -34,11 +34,11 @@ func (a Service) AuthMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func (a Service) AdminOnlyMiddleware(next http.Handler) http.Handler {
+func (a Service) RequireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, err := GetUserFromContext(r)
+		user, err := UserFromContext(r)
 		if err != nil {
-			slog.Error("AuthMiddleware not set before AdminOnlyMiddleware", "endpoint", r.URL.Path)
+			slog.Error("RequireUser not set before RequireAdmin", "endpoint", r.URL.Path)
 			http.Error(w, "You shouldn't be here...", http.StatusInternalServerError)
 			return
 		}
@@ -83,7 +83,7 @@ func (a Service) getUserAndSession(r *http.Request) (db.User, db.UserSession, er
 	return userAndSession.User, userAndSession.UserSession, nil
 }
 
-func GetUserFromContext(r *http.Request) (db.User, error) {
+func UserFromContext(r *http.Request) (db.User, error) {
 	rawUser := r.Context().Value(userContextKey)
 	user, isValid := rawUser.(db.User)
 

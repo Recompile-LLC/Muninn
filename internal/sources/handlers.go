@@ -18,16 +18,16 @@ import (
 
 var idRegex = regexp.MustCompile("^[A-Za-z0-9_~-]{1,64}$")
 
-func (s Sources) RegisterSourceHandlers(router chi.Router) {
+func (s Handler) RegisterRoutes(router chi.Router) {
 	router.Group(func(r chi.Router) {
-		r.Use(s.AuthMiddleware)
+		r.Use(s.RequireUser)
 
-		r.Use(s.AdminOnlyMiddleware)
+		r.Use(s.RequireAdmin)
 		r.Post("/api/source", s.handleCreateSource)
 	})
 }
 
-func (s Sources) handleCreateSource(w http.ResponseWriter, r *http.Request) {
+func (s Handler) handleCreateSource(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return

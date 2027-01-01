@@ -20,7 +20,7 @@ type Server struct {
 	auth     auth.Service
 	router   *chi.Mux
 	web      wp.WebPush
-	sources  sources.Sources
+	sources  sources.Handler
 }
 
 func main() {

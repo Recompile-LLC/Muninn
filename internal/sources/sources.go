@@ -6,10 +6,10 @@ import (
 	"app.recompile.muninn/internal/db"
 )
 
-type Sources struct {
+type Handler struct {
 	Queries db.Queries
 
 	// Auth Middleware
-	AuthMiddleware      func(http.Handler) http.Handler
-	AdminOnlyMiddleware func(http.Handler) http.Handler
+	RequireUser  func(http.Handler) http.Handler
+	RequireAdmin func(http.Handler) http.Handler
 }

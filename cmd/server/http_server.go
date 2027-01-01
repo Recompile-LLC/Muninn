@@ -17,15 +17,15 @@ func (s *Server) startHTTPService() {
 	s.router.Use(cop.Handler)
 
 	// Public
-	s.auth.RegisterAuthHandlers(s.router)
+	s.auth.RegisterRoutes(s.router)
 	s.router.Handle("/*", files)
 	s.router.Post("/api/notify", s.handleNotify)
 
-	s.sources.RegisterSourceHandlers(s.router)
+	s.sources.RegisterRoutes(s.router)
 
 	// Protected
 	s.router.Group(func(r chi.Router) {
-		r.Use(s.auth.AuthMiddleware)
+		r.Use(s.auth.RequireUser)
 		r.Get("/", files.ServeHTTP)
 		s.web.RegisterWPHandlers(r)
 	})

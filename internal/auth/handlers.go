@@ -19,7 +19,7 @@ const (
 	sessionCookie  = "mn_oidc_session"
 )
 
-func (a Service) RegisterAuthHandlers(router chi.Router) {
+func (a Service) RegisterRoutes(router chi.Router) {
 	router.Get("/auth/login", a.handleLogin)
 	router.Get("/auth/callback", a.handleCallback)
 	router.Post("/auth/logout", a.handleLogout)
