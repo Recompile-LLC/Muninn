@@ -2,20 +2,19 @@ package auth
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"app.recompile.muninn/internal/db"
+	"app.recompile.muninn/internal/utils"
 )
 
 type authContextKey string
 
 const userContextKey authContextKey = "mn_user_context_key"
 
-func (a Authentication) AuthMiddleware(next http.Handler) http.Handler {
+func (a Service) AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, session, err := a.getUserAndSession(r)
 		if err != nil {
@@ -35,7 +34,7 @@ func (a Authentication) AuthMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func (a Authentication) AdminOnlyMiddleware(next http.Handler) http.Handler {
+func (a Service) AdminOnlyMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, err := GetUserFromContext(r)
 		if err != nil {
@@ -54,14 +53,14 @@ func (a Authentication) AdminOnlyMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func (a Authentication) getUserSession(r *http.Request) (db.UserSession, error) {
+func (a Service) getUserSession(r *http.Request) (db.UserSession, error) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return db.UserSession{}, err
 	}
 
-	tokenHash := sha256.Sum256([]byte(cookie.Value))
-	session, err := a.queries.SessionWithToken(r.Context(), hex.EncodeToString(tokenHash[:]))
+	hash := utils.HashToken(cookie.Value)
+	session, err := a.queries.SessionWithToken(r.Context(), hash)
 	if err != nil {
 		return db.UserSession{}, err
 	}
@@ -69,14 +68,14 @@ func (a Authentication) getUserSession(r *http.Request) (db.UserSession, error) 
 	return session, nil
 }
 
-func (a Authentication) getUserAndSession(r *http.Request) (db.User, db.UserSession, error) {
+func (a Service) getUserAndSession(r *http.Request) (db.User, db.UserSession, error) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return db.User{}, db.UserSession{}, err
 	}
 
-	tokenHash := sha256.Sum256([]byte(cookie.Value))
-	userAndSession, err := a.queries.UserAndSessionFromToken(r.Context(), hex.EncodeToString(tokenHash[:]))
+	hash := utils.HashToken(cookie.Value)
+	userAndSession, err := a.queries.UserAndSessionFromToken(r.Context(), hash)
 	if err != nil {
 		return db.User{}, db.UserSession{}, err
 	}

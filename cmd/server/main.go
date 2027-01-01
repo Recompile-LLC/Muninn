@@ -7,6 +7,7 @@ import (
 	"app.recompile.muninn/internal/config"
 	"app.recompile.muninn/internal/db"
 	"app.recompile.muninn/internal/notify"
+	"app.recompile.muninn/internal/sources"
 	"app.recompile.muninn/internal/wp"
 	"github.com/go-chi/chi/v5"
 )
@@ -16,9 +17,10 @@ type Server struct {
 	notifier notify.Notifier
 	db       *sql.DB
 	queries  db.Queries
-	auth     auth.Authentication
+	auth     auth.Service
 	router   *chi.Mux
 	web      wp.WebPush
+	sources  sources.Sources
 }
 
 func main() {
@@ -31,6 +33,7 @@ func main() {
 	server.connectDatabase()
 	defer server.db.Close()
 	server.setupAuthentication()
+	server.setupSources()
 	server.setupNotifiers()
 	server.startHTTPService()
 }

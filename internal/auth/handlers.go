@@ -1,13 +1,12 @@
 package auth
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"app.recompile.muninn/internal/db"
+	"app.recompile.muninn/internal/utils"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/oauth2"
@@ -20,13 +19,13 @@ const (
 	sessionCookie  = "mn_oidc_session"
 )
 
-func (a Authentication) RegisterAuthHandlers(router chi.Router) {
+func (a Service) RegisterAuthHandlers(router chi.Router) {
 	router.Get("/auth/login", a.handleLogin)
 	router.Get("/auth/callback", a.handleCallback)
 	router.Post("/auth/logout", a.handleLogout)
 }
 
-func (a Authentication) handleLogin(w http.ResponseWriter, r *http.Request) {
+func (a Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	state := oauth2.GenerateVerifier()
 	nonce := oauth2.GenerateVerifier()
 	verifier := oauth2.GenerateVerifier()
@@ -39,7 +38,7 @@ func (a Authentication) handleLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, url, http.StatusFound)
 }
 
-func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
+func (a Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	// Check for same browser
@@ -113,12 +112,10 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	mnToken := oauth2.GenerateVerifier()
-	mnTokenHash := sha256.Sum256([]byte(mnToken))
-
+	secure := utils.NewSecureToken()
 	err = a.queries.CreateUserSession(r.Context(), db.CreateUserSessionParams{
 		UserID:    user.ID,
-		TokenHash: hex.EncodeToString(mnTokenHash[:]),
+		TokenHash: secure.Hash,
 		Expiry:    time.Now().Add(time.Second * time.Duration(a.oidcConfig.AuthTTL)).UTC(),
 	})
 	if err != nil {
@@ -129,7 +126,7 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
-		Value:    mnToken,
+		Value:    secure.Token,
 		Path:     "/",
 		MaxAge:   a.oidcConfig.AuthTTL,
 		HttpOnly: true,
@@ -140,7 +137,7 @@ func (a Authentication) handleCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
-func (a Authentication) handleLogout(w http.ResponseWriter, r *http.Request) {
+func (a Service) handleLogout(w http.ResponseWriter, r *http.Request) {
 	session, err := a.getUserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/auth/login", http.StatusFound)
@@ -163,7 +160,7 @@ func (a Authentication) handleLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/auth/login", http.StatusFound)
 }
 
-func (a Authentication) setLoginCookie(w http.ResponseWriter, name string, value string) {
+func (a Service) setLoginCookie(w http.ResponseWriter, name string, value string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
@@ -175,7 +172,7 @@ func (a Authentication) setLoginCookie(w http.ResponseWriter, name string, value
 	})
 }
 
-func (a Authentication) clearLoginCookie(w http.ResponseWriter, name string) {
+func (a Service) clearLoginCookie(w http.ResponseWriter, name string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:   name,
 		Path:   "/auth",

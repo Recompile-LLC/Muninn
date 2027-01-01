@@ -1,6 +1,8 @@
 package main
 
-import "app.recompile.muninn/internal/wp"
+import (
+	"app.recompile.muninn/internal/wp"
+)
 
 func (s *Server) setupNotifiers() {
 	s.web = wp.WebPush{

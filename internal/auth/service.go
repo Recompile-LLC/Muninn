@@ -11,7 +11,7 @@ import (
 	"golang.org/x/oauth2"
 )
 
-type Authentication struct {
+type Service struct {
 	db            *sql.DB
 	queries       db.Queries
 	oidcConfig    config.OIDC
@@ -20,13 +20,13 @@ type Authentication struct {
 	oauthConfig   oauth2.Config
 }
 
-func NewAuthentication(sdb *sql.DB, queries db.Queries, conf config.Config) (Authentication, error) {
+func NewService(sdb *sql.DB, queries db.Queries, conf config.Config) (Service, error) {
 	provider, err := oidc.NewProvider(context.Background(), conf.OIDC.IssuerURL)
 	if err != nil {
-		return Authentication{}, err
+		return Service{}, err
 	}
 
-	return Authentication{
+	return Service{
 		db:            sdb,
 		queries:       queries,
 		oidcConfig:    conf.OIDC,

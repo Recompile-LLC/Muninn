@@ -8,7 +8,7 @@ import (
 	"app.recompile.muninn/internal/db"
 )
 
-func (a *Authentication) upsertUser(
+func (a *Service) upsertUser(
 	ctx context.Context,
 	issuer string,
 	subject string,
