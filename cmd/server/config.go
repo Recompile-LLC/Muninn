@@ -5,7 +5,7 @@ import (
 	"os"
 
 	"app.recompile.muninn/internal/config"
-	"app.recompile.muninn/internal/wp"
+	"app.recompile.muninn/internal/push"
 )
 
 func (s *Server) setupConfig() {
@@ -24,13 +24,13 @@ func (s *Server) setupConfig() {
 	}
 
 	// Update VAPID Config
-	wpConfig, err := wp.NewConfig(conf.WebPush)
+	pushConfig, err := push.ResolveKeys(conf.Push)
 	if err != nil {
 		slog.Error("Failed to load VAPID config", "Error", err)
 		os.Exit(1)
 	}
 
-	conf.WebPush = wpConfig
+	conf.Push = pushConfig
 
 	s.config = conf
 }

@@ -7,16 +7,16 @@ import (
 	"time"
 
 	"app.recompile.muninn/internal/db"
-	"app.recompile.muninn/internal/utils"
+	"app.recompile.muninn/internal/token"
 )
 
-type authContextKey string
+type contextKey string
 
-const userContextKey authContextKey = "mn_user_context_key"
+const userContextKey contextKey = "mn_user_context_key"
 
-func (a Service) RequireUser(next http.Handler) http.Handler {
+func (s Service) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, session, err := a.getUserAndSession(r)
+		user, session, err := s.userAndSessionFromRequest(r)
 		if err != nil {
 			slog.Info("Unauthorized client attempted to access resource")
 			http.Redirect(w, r, "/auth/login", http.StatusFound)
@@ -34,7 +34,7 @@ func (a Service) RequireUser(next http.Handler) http.Handler {
 	})
 }
 
-func (a Service) RequireAdmin(next http.Handler) http.Handler {
+func (s Service) RequireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, err := UserFromContext(r)
 		if err != nil {
@@ -53,14 +53,14 @@ func (a Service) RequireAdmin(next http.Handler) http.Handler {
 	})
 }
 
-func (a Service) getUserSession(r *http.Request) (db.UserSession, error) {
+func (s Service) sessionFromRequest(r *http.Request) (db.UserSession, error) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return db.UserSession{}, err
 	}
 
-	hash := utils.HashToken(cookie.Value)
-	session, err := a.queries.SessionWithToken(r.Context(), hash)
+	hash := token.Hash(cookie.Value)
+	session, err := s.queries.SessionByTokenHash(r.Context(), hash)
 	if err != nil {
 		return db.UserSession{}, err
 	}
@@ -68,14 +68,14 @@ func (a Service) getUserSession(r *http.Request) (db.UserSession, error) {
 	return session, nil
 }
 
-func (a Service) getUserAndSession(r *http.Request) (db.User, db.UserSession, error) {
+func (s Service) userAndSessionFromRequest(r *http.Request) (db.User, db.UserSession, error) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return db.User{}, db.UserSession{}, err
 	}
 
-	hash := utils.HashToken(cookie.Value)
-	userAndSession, err := a.queries.UserAndSessionFromToken(r.Context(), hash)
+	hash := token.Hash(cookie.Value)
+	userAndSession, err := s.queries.UserAndSessionByTokenHash(r.Context(), hash)
 	if err != nil {
 		return db.User{}, db.UserSession{}, err
 	}
@@ -88,7 +88,7 @@ func UserFromContext(r *http.Request) (db.User, error) {
 	user, isValid := rawUser.(db.User)
 
 	if !isValid {
-		return db.User{}, ErrInvalidUser
+		return db.User{}, ErrNoUser
 	}
 
 	return user, nil

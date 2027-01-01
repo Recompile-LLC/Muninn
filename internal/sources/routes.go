@@ -9,25 +9,25 @@ import (
 	"strings"
 
 	"app.recompile.muninn/internal/db"
-	"app.recompile.muninn/internal/utils"
+	"app.recompile.muninn/internal/token"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 )
 
-var idRegex = regexp.MustCompile("^[A-Za-z0-9_~-]{1,64}$")
+var validID = regexp.MustCompile("^[A-Za-z0-9_~-]{1,64}$")
 
-func (s Handler) RegisterRoutes(router chi.Router) {
+func (h Handler) RegisterRoutes(router chi.Router) {
 	router.Group(func(r chi.Router) {
-		r.Use(s.RequireUser)
+		r.Use(h.RequireUser)
 
-		r.Use(s.RequireAdmin)
-		r.Post("/api/source", s.handleCreateSource)
+		r.Use(h.RequireAdmin)
+		r.Post("/api/sources", h.handleCreate)
 	})
 }
 
-func (s Handler) handleCreateSource(w http.ResponseWriter, r *http.Request) {
+func (h Handler) handleCreate(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
@@ -44,14 +44,14 @@ func (s Handler) handleCreateSource(w http.ResponseWriter, r *http.Request) {
 		id = uuid.New().String()
 	} else {
 		// Validate ID
-		if !idRegex.MatchString(id) {
+		if !validID.MatchString(id) {
 			http.Error(w, "Invalid ID: id must be URL safe and between 1-64 characters", http.StatusBadRequest)
 			return
 		}
 	}
 
-	secure := utils.NewSecureToken()
-	source, err := s.Queries.CreateSource(r.Context(), db.CreateSourceParams{
+	secure := token.New()
+	source, err := h.Queries.CreateSource(r.Context(), db.CreateSourceParams{
 		ID:        id,
 		Name:      name,
 		TokenHash: secure.Hash,
@@ -75,9 +75,9 @@ func (s Handler) handleCreateSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := CreateSourceResponse{
+	response := createResponse{
 		ID:     source.ID,
-		Secret: secure.Token,
+		Secret: secure.Value,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -86,4 +86,9 @@ func (s Handler) handleCreateSource(w http.ResponseWriter, r *http.Request) {
 		slog.Error("Failed to encode json value", "error", err)
 		http.Error(w, "Failed to create new source", http.StatusInternalServerError)
 	}
+}
+
+type createResponse struct {
+	ID     string `json:"id"`
+	Secret string `json:"secret"`
 }

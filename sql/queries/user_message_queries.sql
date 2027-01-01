@@ -1,31 +1,31 @@
 
--- name: CreateUserMessage :exec
+-- name: AddToInbox :exec
 INSERT INTO User_Message (
     "user_id", "message_id"
 ) VALUES (
     ?, ?
 );
 
--- name: GetUserMessages :many
+-- name: ListUserMessages :many
 SELECT sqlc.embed(user_message), sqlc.embed(message)
 FROM User_Message
 JOIN Message ON User_Message."message_id" = Message."id"
 WHERE User_Message."user_id" = ?
 ORDER BY User_Message."message_id" DESC;
 
--- name: UpdateUserMessageReadAt :one
+-- name: MarkMessageRead :one
 UPDATE User_Message
 SET "read_at" = CURRENT_TIMESTAMP
 WHERE "user_id" = ? AND "message_id" = ?
 RETURNING *;
 
--- name: UpdateUserMessageDismissedAt :one
+-- name: DismissMessage :one
 UPDATE User_Message
 SET "dismissed_at" = CURRENT_TIMESTAMP
 WHERE "user_id" = ? AND "message_id" = ?
 RETURNING *;
 
--- name: CreateUserMessagesForAll :exec
+-- name: AddToAllInboxes :exec
 INSERT INTO User_Message ("user_id", "message_id")
 SELECT "id", CAST(sqlc.arg(message_id) AS INTEGER) FROM User;
 

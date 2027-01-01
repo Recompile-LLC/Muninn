@@ -45,18 +45,21 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
-const findUser = `-- name: FindUser :one
-SELECT id, subject, issuer, email, display_name, is_admin, created_at FROM User
-WHERE "issuer" = ? AND "subject" = ?
+const updateUserProfile = `-- name: UpdateUserProfile :one
+UPDATE User
+SET "email" = ?, "display_name" = ?
+WHERE id = ?
+RETURNING id, subject, issuer, email, display_name, is_admin, created_at
 `
 
-type FindUserParams struct {
-	Issuer  string
-	Subject string
+type UpdateUserProfileParams struct {
+	Email       string
+	DisplayName string
+	ID          int64
 }
 
-func (q *Queries) FindUser(ctx context.Context, arg FindUserParams) (User, error) {
-	row := q.db.QueryRowContext(ctx, findUser, arg.Issuer, arg.Subject)
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, updateUserProfile, arg.Email, arg.DisplayName, arg.ID)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -70,21 +73,18 @@ func (q *Queries) FindUser(ctx context.Context, arg FindUserParams) (User, error
 	return i, err
 }
 
-const updateUserFromProvider = `-- name: UpdateUserFromProvider :one
-UPDATE User
-SET "email" = ?, "display_name" = ?
-WHERE id = ?
-RETURNING id, subject, issuer, email, display_name, is_admin, created_at
+const userByIdentity = `-- name: UserByIdentity :one
+SELECT id, subject, issuer, email, display_name, is_admin, created_at FROM User
+WHERE "issuer" = ? AND "subject" = ?
 `
 
-type UpdateUserFromProviderParams struct {
-	Email       string
-	DisplayName string
-	ID          int64
+type UserByIdentityParams struct {
+	Issuer  string
+	Subject string
 }
 
-func (q *Queries) UpdateUserFromProvider(ctx context.Context, arg UpdateUserFromProviderParams) (User, error) {
-	row := q.db.QueryRowContext(ctx, updateUserFromProvider, arg.Email, arg.DisplayName, arg.ID)
+func (q *Queries) UserByIdentity(ctx context.Context, arg UserByIdentityParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, userByIdentity, arg.Issuer, arg.Subject)
 	var i User
 	err := row.Scan(
 		&i.ID,

@@ -8,7 +8,7 @@ import (
 	"app.recompile.muninn/internal/db"
 )
 
-func (a *Service) upsertUser(
+func (s *Service) upsertUser(
 	ctx context.Context,
 	issuer string,
 	subject string,
@@ -16,14 +16,14 @@ func (a *Service) upsertUser(
 	displayName string,
 	groups []string,
 ) (db.User, error) {
-	user, err := a.queries.FindUser(ctx, db.FindUserParams{Issuer: issuer, Subject: subject})
+	user, err := s.queries.UserByIdentity(ctx, db.UserByIdentityParams{Issuer: issuer, Subject: subject})
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			return db.User{}, err
 		}
 
 		// Create User
-		user, err = a.queries.CreateUser(ctx, db.CreateUserParams{
+		user, err = s.queries.CreateUser(ctx, db.CreateUserParams{
 			Subject:     subject,
 			Issuer:      issuer,
 			Email:       email,
@@ -35,7 +35,7 @@ func (a *Service) upsertUser(
 		}
 	} else if user.Email != email || user.DisplayName != displayName {
 		// Update User
-		user, err = a.queries.UpdateUserFromProvider(ctx, db.UpdateUserFromProviderParams{
+		user, err = s.queries.UpdateUserProfile(ctx, db.UpdateUserProfileParams{
 			Email:       email,
 			DisplayName: displayName,
 			ID:          user.ID,
@@ -46,21 +46,21 @@ func (a *Service) upsertUser(
 		}
 	}
 
-	tx, err := a.db.Begin()
+	tx, err := s.db.Begin()
 	if err != nil {
 		return db.User{}, err
 	}
 
-	q := a.queries.WithTx(tx)
+	q := s.queries.WithTx(tx)
 	defer tx.Rollback()
 
-	err = q.RemoveGroupsFromUser(ctx, user.ID)
+	err = q.RemoveUserGroups(ctx, user.ID)
 	if err != nil {
 		return db.User{}, err
 	}
 
 	for _, group := range groups {
-		err = q.AddUserToGroup(ctx, db.AddUserToGroupParams{UserID: user.ID, GroupName: group})
+		err = q.AddUserGroup(ctx, db.AddUserGroupParams{UserID: user.ID, GroupName: group})
 		if err != nil {
 			return db.User{}, err
 		}

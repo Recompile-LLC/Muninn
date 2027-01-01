@@ -7,16 +7,16 @@ INSERT INTO Source (
 )
 RETURNING *;
 
--- name: SourceWithToken :one
+-- name: SourceByTokenHash :one
 SELECT * FROM Source
 WHERE "token_hash" = ?;
 
--- name: UpdateSourceToken :one
+-- name: RotateSourceToken :one
 UPDATE Source
 SET "token_hash" = ?
 WHERE id = ?
 RETURNING *;
 
--- name: DeleteSourceWithID :exec
+-- name: DeleteSource :exec
 DELETE FROM Source
 WHERE "id" = ?;

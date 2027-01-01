@@ -1,4 +1,4 @@
-package wp
+package push
 
 import (
 	"encoding/json"
@@ -13,13 +13,13 @@ type Notifier struct {
 }
 
 func (s Notifier) Send(n notify.Notification) error {
-	notification := NotificationFromNotify(n)
+	notification := newPayload(n)
 	bytes, err := json.Marshal(notification)
 	if err != nil {
 		return err
 	}
 
-	response, err := webpush.SendNotification(bytes, &UserSub, &s.Options)
+	response, err := webpush.SendNotification(bytes, &userSub, &s.Options)
 	if err != nil {
 		return err
 	}
@@ -30,13 +30,13 @@ func (s Notifier) Send(n notify.Notification) error {
 	case 200, 201:
 		// Valid
 	case 401, 403:
-		return ErrVapidDenied
+		return ErrVAPIDRejected
 	case 404, 410:
 		return ErrSubscriptionInvalid
 	case 413:
-		return ErrNotificationTooLarge
+		return ErrPayloadTooLarge
 	case 429, 500:
-		return ErrWPServerError
+		return ErrPushServiceUnavailable
 	default:
 		return fmt.Errorf("Unexpected Response From WebPush Service: %d", response.StatusCode)
 	}

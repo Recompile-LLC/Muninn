@@ -3,8 +3,6 @@ package config
 import (
 	"errors"
 	"strconv"
-
-	"app.recompile.muninn/internal/utils"
 )
 
 type loader struct {
@@ -12,10 +10,10 @@ type loader struct {
 }
 
 func (l *loader) loadIntOrDefault(key string, def int) int {
-	strValue, err := utils.LoadEnvironmentValue(key)
+	strValue, err := loadEnvironmentValue(key)
 
 	if err != nil {
-		if errors.Is(err, utils.ErrNotInEnvironment) {
+		if errors.Is(err, errNotInEnvironment) {
 			return def
 		}
 
@@ -25,7 +23,7 @@ func (l *loader) loadIntOrDefault(key string, def int) int {
 
 	value, err := strconv.Atoi(strValue)
 	if err != nil {
-		l.errors = append(l.errors, expectedIntegerValueError(key))
+		l.errors = append(l.errors, notIntegerError(key))
 		return def
 	}
 
@@ -33,22 +31,22 @@ func (l *loader) loadIntOrDefault(key string, def int) int {
 }
 
 func (l *loader) loadRequired(key string) string {
-	value, err := utils.LoadEnvironmentValue(key)
+	value, err := loadEnvironmentValue(key)
 
 	if err != nil {
 		l.errors = append(l.errors, err)
 	} else if value == "" {
-		l.errors = append(l.errors, emptyEnvironmentValueError(key))
+		l.errors = append(l.errors, emptyValueError(key))
 	}
 
 	return value
 }
 
 func (l *loader) loadOrDefault(key string, def string) string {
-	value, err := utils.LoadEnvironmentValue(key)
+	value, err := loadEnvironmentValue(key)
 
 	if err != nil {
-		if errors.Is(err, utils.ErrNotInEnvironment) {
+		if errors.Is(err, errNotInEnvironment) {
 			return def
 		}
 

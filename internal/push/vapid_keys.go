@@ -1,4 +1,4 @@
-package wp
+package push
 
 import (
 	"errors"
@@ -7,44 +7,44 @@ import (
 	"strings"
 
 	"app.recompile.muninn/internal/config"
-	wp "github.com/SherClockHolmes/webpush-go"
+	"github.com/SherClockHolmes/webpush-go"
 )
 
-func NewConfig(conf config.WebPush) (config.WebPush, error) {
+func ResolveKeys(conf config.Push) (config.Push, error) {
 	// Check if keys are already set by environment
-	if conf.VapidPrivateKey != "" && conf.VapidPublicKey != "" {
+	if conf.VAPIDPrivateKey != "" && conf.VAPIDPublicKey != "" {
 		return conf, nil
-	} else if conf.VapidPrivateKey != "" || conf.VapidPublicKey != "" {
-		return conf, ErrMismatchedVapidConfiguration
+	} else if conf.VAPIDPrivateKey != "" || conf.VAPIDPublicKey != "" {
+		return conf, ErrIncompleteVAPIDKeys
 	}
 
 	// Check that both file directories are set
-	if conf.VapidPrivateKeyFile == "" || conf.VapidPublicKeyFile == "" {
-		return conf, ErrMissingVapidConfiguration
+	if conf.VAPIDPrivateKeyFile == "" || conf.VAPIDPublicKeyFile == "" {
+		return conf, ErrMissingVAPIDKeys
 	}
 
 	// Check if keys exist in a file
-	private, public, err := loadKeysFromFile(conf.VapidPrivateKeyFile, conf.VapidPublicKeyFile)
+	private, public, err := loadKeysFromFile(conf.VAPIDPrivateKeyFile, conf.VAPIDPublicKeyFile)
 	if err != nil {
 		return conf, err
 	} else if private != "" && public != "" {
-		conf.VapidPrivateKey = private
-		conf.VapidPublicKey = public
+		conf.VAPIDPrivateKey = private
+		conf.VAPIDPublicKey = public
 		return conf, nil
 	}
 
-	private, public, err = wp.GenerateVAPIDKeys()
+	private, public, err = webpush.GenerateVAPIDKeys()
 	if err != nil {
 		return conf, err
 	}
 
-	err = saveKeys(private, public, conf.VapidPrivateKeyFile, conf.VapidPublicKeyFile)
+	err = saveKeys(private, public, conf.VAPIDPrivateKeyFile, conf.VAPIDPublicKeyFile)
 	if err != nil {
 		return conf, err
 	}
 
-	conf.VapidPrivateKey = private
-	conf.VapidPublicKey = public
+	conf.VAPIDPrivateKey = private
+	conf.VAPIDPublicKey = public
 	return conf, err
 }
 
@@ -64,13 +64,13 @@ func loadKeysFromFile(privatePath string, publicPath string) (private string, pu
 		nil
 }
 
-func saveKeys(private string, public string, privateDir string, publicDir string) error {
-	err := os.WriteFile(privateDir, []byte(private), 0600)
+func saveKeys(private string, public string, privatePath string, publicPath string) error {
+	err := os.WriteFile(privatePath, []byte(private), 0600)
 	if err != nil {
 		return err
 	}
 
-	err = os.WriteFile(publicDir, []byte(public), 0600)
+	err = os.WriteFile(publicPath, []byte(public), 0600)
 	if err != nil {
 		return err
 	}

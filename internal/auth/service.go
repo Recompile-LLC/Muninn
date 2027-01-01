@@ -20,14 +20,14 @@ type Service struct {
 	oauthConfig   oauth2.Config
 }
 
-func NewService(sdb *sql.DB, queries db.Queries, conf config.Config) (Service, error) {
+func NewService(conn *sql.DB, queries db.Queries, conf config.Config) (Service, error) {
 	provider, err := oidc.NewProvider(context.Background(), conf.OIDC.IssuerURL)
 	if err != nil {
 		return Service{}, err
 	}
 
 	return Service{
-		db:            sdb,
+		db:            conn,
 		queries:       queries,
 		oidcConfig:    conf.OIDC,
 		secureCookies: strings.HasPrefix(conf.Server.PublicURL, "https://"),

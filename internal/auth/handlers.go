@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"app.recompile.muninn/internal/db"
-	"app.recompile.muninn/internal/utils"
+	"app.recompile.muninn/internal/token"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/oauth2"
@@ -16,29 +16,29 @@ const (
 	stateCookie    = "mn_oidc_state"
 	nonceCookie    = "mn_oidc_nonce"
 	verifierCookie = "mn_oidc_verifier"
-	sessionCookie  = "mn_oidc_session"
+	sessionCookie  = "mn_session"
 )
 
-func (a Service) RegisterRoutes(router chi.Router) {
-	router.Get("/auth/login", a.handleLogin)
-	router.Get("/auth/callback", a.handleCallback)
-	router.Post("/auth/logout", a.handleLogout)
+func (s Service) RegisterRoutes(router chi.Router) {
+	router.Get("/auth/login", s.handleLogin)
+	router.Get("/auth/callback", s.handleCallback)
+	router.Post("/auth/logout", s.handleLogout)
 }
 
-func (a Service) handleLogin(w http.ResponseWriter, r *http.Request) {
+func (s Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	state := oauth2.GenerateVerifier()
 	nonce := oauth2.GenerateVerifier()
 	verifier := oauth2.GenerateVerifier()
 
-	a.setLoginCookie(w, stateCookie, state)
-	a.setLoginCookie(w, nonceCookie, nonce)
-	a.setLoginCookie(w, verifierCookie, verifier)
+	s.setLoginCookie(w, stateCookie, state)
+	s.setLoginCookie(w, nonceCookie, nonce)
+	s.setLoginCookie(w, verifierCookie, verifier)
 
-	url := a.oauthConfig.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier))
+	url := s.oauthConfig.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier))
 	http.Redirect(w, r, url, http.StatusFound)
 }
 
-func (a Service) handleCallback(w http.ResponseWriter, r *http.Request) {
+func (s Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	// Check for same browser
@@ -59,7 +59,7 @@ func (a Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Swap code for tokens
-	token, err := a.oauthConfig.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(verifier.Value))
+	oauthToken, err := s.oauthConfig.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(verifier.Value))
 	if err != nil {
 		slog.Error("OIDC code exchange failed", "Error", err)
 		http.Error(w, "Login failed", http.StatusUnauthorized)
@@ -67,13 +67,13 @@ func (a Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verify id token was provided for this login
-	rawIDToken, ok := token.Extra("id_token").(string)
+	rawIDToken, ok := oauthToken.Extra("id_token").(string)
 	if !ok {
 		slog.Error("OIDC response had no id_token")
 		http.Error(w, "Login failed", http.StatusUnauthorized)
 		return
 	}
-	idToken, err := a.provider.Verifier(&oidc.Config{ClientID: a.oidcConfig.ClientID}).Verify(ctx, rawIDToken)
+	idToken, err := s.provider.Verifier(&oidc.Config{ClientID: s.oidcConfig.ClientID}).Verify(ctx, rawIDToken)
 	if err != nil || idToken.Nonce != nonce.Value {
 		slog.Error("OIDC ID token rejected", "Error", err)
 		http.Error(w, "Login failed", http.StatusUnauthorized)
@@ -100,23 +100,23 @@ func (a Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// clear login cookies
-	a.clearLoginCookie(w, stateCookie)
-	a.clearLoginCookie(w, nonceCookie)
-	a.clearLoginCookie(w, verifierCookie)
+	s.clearLoginCookie(w, stateCookie)
+	s.clearLoginCookie(w, nonceCookie)
+	s.clearLoginCookie(w, verifierCookie)
 
 	// Add / Fetch user from database
-	user, err := a.upsertUser(r.Context(), idToken.Issuer, idToken.Subject, claims.Email, claims.Name, claims.Groups)
+	user, err := s.upsertUser(r.Context(), idToken.Issuer, idToken.Subject, claims.Email, claims.Name, claims.Groups)
 	if err != nil {
 		slog.Error("Failed to upsert user into database", "Error", err)
 		http.Error(w, "Failed to login user", http.StatusInternalServerError)
 		return
 	}
 
-	secure := utils.NewSecureToken()
-	err = a.queries.CreateUserSession(r.Context(), db.CreateUserSessionParams{
+	secure := token.New()
+	err = s.queries.CreateSession(r.Context(), db.CreateSessionParams{
 		UserID:    user.ID,
 		TokenHash: secure.Hash,
-		Expiry:    time.Now().Add(time.Second * time.Duration(a.oidcConfig.AuthTTL)).UTC(),
+		Expiry:    time.Now().Add(time.Second * time.Duration(s.oidcConfig.SessionTTL)).UTC(),
 	})
 	if err != nil {
 		slog.Error("Failed to create user session", "Error", err)
@@ -126,25 +126,25 @@ func (a Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
-		Value:    secure.Token,
+		Value:    secure.Value,
 		Path:     "/",
-		MaxAge:   a.oidcConfig.AuthTTL,
+		MaxAge:   s.oidcConfig.SessionTTL,
 		HttpOnly: true,
-		Secure:   a.secureCookies,
+		Secure:   s.secureCookies,
 		SameSite: http.SameSiteLaxMode,
 	})
 
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
-func (a Service) handleLogout(w http.ResponseWriter, r *http.Request) {
-	session, err := a.getUserSession(r)
+func (s Service) handleLogout(w http.ResponseWriter, r *http.Request) {
+	session, err := s.sessionFromRequest(r)
 	if err != nil {
 		http.Redirect(w, r, "/auth/login", http.StatusFound)
 		return
 	}
 
-	err = a.queries.DeleteUserSession(r.Context(), session.TokenHash)
+	err = s.queries.DeleteSession(r.Context(), session.TokenHash)
 	if err != nil {
 		slog.Error("Failed to delete user session from database", "error", err)
 		http.Error(w, "Failed to logout user", http.StatusInternalServerError)
@@ -160,19 +160,19 @@ func (a Service) handleLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/auth/login", http.StatusFound)
 }
 
-func (a Service) setLoginCookie(w http.ResponseWriter, name string, value string) {
+func (s Service) setLoginCookie(w http.ResponseWriter, name string, value string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     "/auth",
 		MaxAge:   600, // 10 Minutes
 		HttpOnly: true,
-		Secure:   a.secureCookies,
+		Secure:   s.secureCookies,
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func (a Service) clearLoginCookie(w http.ResponseWriter, name string) {
+func (s Service) clearLoginCookie(w http.ResponseWriter, name string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:   name,
 		Path:   "/auth",

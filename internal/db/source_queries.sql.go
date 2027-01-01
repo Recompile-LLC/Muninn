@@ -36,23 +36,30 @@ func (q *Queries) CreateSource(ctx context.Context, arg CreateSourceParams) (Sou
 	return i, err
 }
 
-const deleteSourceWithID = `-- name: DeleteSourceWithID :exec
+const deleteSource = `-- name: DeleteSource :exec
 DELETE FROM Source
 WHERE "id" = ?
 `
 
-func (q *Queries) DeleteSourceWithID(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteSourceWithID, id)
+func (q *Queries) DeleteSource(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteSource, id)
 	return err
 }
 
-const sourceWithToken = `-- name: SourceWithToken :one
-SELECT id, name, token_hash, created_at FROM Source
-WHERE "token_hash" = ?
+const rotateSourceToken = `-- name: RotateSourceToken :one
+UPDATE Source
+SET "token_hash" = ?
+WHERE id = ?
+RETURNING id, name, token_hash, created_at
 `
 
-func (q *Queries) SourceWithToken(ctx context.Context, tokenHash string) (Source, error) {
-	row := q.db.QueryRowContext(ctx, sourceWithToken, tokenHash)
+type RotateSourceTokenParams struct {
+	TokenHash string
+	ID        string
+}
+
+func (q *Queries) RotateSourceToken(ctx context.Context, arg RotateSourceTokenParams) (Source, error) {
+	row := q.db.QueryRowContext(ctx, rotateSourceToken, arg.TokenHash, arg.ID)
 	var i Source
 	err := row.Scan(
 		&i.ID,
@@ -63,20 +70,13 @@ func (q *Queries) SourceWithToken(ctx context.Context, tokenHash string) (Source
 	return i, err
 }
 
-const updateSourceToken = `-- name: UpdateSourceToken :one
-UPDATE Source
-SET "token_hash" = ?
-WHERE id = ?
-RETURNING id, name, token_hash, created_at
+const sourceByTokenHash = `-- name: SourceByTokenHash :one
+SELECT id, name, token_hash, created_at FROM Source
+WHERE "token_hash" = ?
 `
 
-type UpdateSourceTokenParams struct {
-	TokenHash string
-	ID        string
-}
-
-func (q *Queries) UpdateSourceToken(ctx context.Context, arg UpdateSourceTokenParams) (Source, error) {
-	row := q.db.QueryRowContext(ctx, updateSourceToken, arg.TokenHash, arg.ID)
+func (q *Queries) SourceByTokenHash(ctx context.Context, tokenHash string) (Source, error) {
+	row := q.db.QueryRowContext(ctx, sourceByTokenHash, tokenHash)
 	var i Source
 	err := row.Scan(
 		&i.ID,

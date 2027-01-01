@@ -1,4 +1,4 @@
-package utils
+package config
 
 import (
 	"errors"
@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// LoadEnvironmentValue attempts to load a value from the environment then from an _FILE alternative if available.
-func LoadEnvironmentValue(key string) (string, error) {
+// loadEnvironmentValue attempts to load a value from the environment then from an _FILE alternative if available.
+func loadEnvironmentValue(key string) (string, error) {
 	value := os.Getenv(key)
 	if value != "" {
 		return value, nil
@@ -28,11 +28,11 @@ func LoadEnvironmentValue(key string) (string, error) {
 	return strings.TrimSpace(string(data)), err
 }
 
-func LoadEnvironmentValueOrDefault(key string, def string) (string, error) {
-	value, err := LoadEnvironmentValue(key)
+func loadEnvironmentValueOrDefault(key string, def string) (string, error) {
+	value, err := loadEnvironmentValue(key)
 
 	if err != nil {
-		if errors.Is(err, ErrNotInEnvironment) {
+		if errors.Is(err, errNotInEnvironment) {
 			return def, nil
 		}
 
@@ -42,7 +42,7 @@ func LoadEnvironmentValueOrDefault(key string, def string) (string, error) {
 	return value, nil
 }
 
-func LoadDirectEnvironmentValueOrDefault(key string, def string) string {
+func loadDirectEnvironmentValueOrDefault(key string, def string) string {
 	value := os.Getenv(key)
 	if value == "" {
 		return def

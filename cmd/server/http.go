@@ -10,7 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (s *Server) startHTTPService() {
+func (s *Server) serve() {
 	files := http.FileServer(http.Dir("./web"))
 
 	cop := http.NewCrossOriginProtection()
@@ -19,7 +19,7 @@ func (s *Server) startHTTPService() {
 	// Public
 	s.auth.RegisterRoutes(s.router)
 	s.router.Handle("/*", files)
-	s.router.Post("/api/notify", s.handleNotify)
+	s.router.Post("/api/notify", s.handleTestNotify)
 
 	s.sources.RegisterRoutes(s.router)
 
@@ -27,7 +27,7 @@ func (s *Server) startHTTPService() {
 	s.router.Group(func(r chi.Router) {
 		r.Use(s.auth.RequireUser)
 		r.Get("/", files.ServeHTTP)
-		s.web.RegisterWPHandlers(r)
+		s.push.RegisterRoutes(r)
 	})
 
 	port := strconv.Itoa(s.config.Server.Port)
@@ -35,7 +35,7 @@ func (s *Server) startHTTPService() {
 	slog.Error(http.ListenAndServe(":"+port, s.router).Error())
 }
 
-func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleTestNotify(w http.ResponseWriter, r *http.Request) {
 	n := notify.Notification{}
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
@@ -43,9 +43,9 @@ func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	n = notify.Notification{
-		Title:   r.FormValue("title"),
-		Message: r.FormValue("message"),
-		Delay:   5,
+		Title: r.FormValue("title"),
+		Body:  r.FormValue("message"),
+		Delay: 5,
 	}
 
 	time.Sleep(time.Duration(n.Delay) * time.Second)

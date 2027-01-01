@@ -10,7 +10,17 @@ import (
 	"database/sql"
 )
 
-const createUserMessage = `-- name: CreateUserMessage :exec
+const addToAllInboxes = `-- name: AddToAllInboxes :exec
+INSERT INTO User_Message ("user_id", "message_id")
+SELECT "id", CAST(?1 AS INTEGER) FROM User
+`
+
+func (q *Queries) AddToAllInboxes(ctx context.Context, messageID int64) error {
+	_, err := q.db.ExecContext(ctx, addToAllInboxes, messageID)
+	return err
+}
+
+const addToInbox = `-- name: AddToInbox :exec
 INSERT INTO User_Message (
     "user_id", "message_id"
 ) VALUES (
@@ -18,23 +28,13 @@ INSERT INTO User_Message (
 )
 `
 
-type CreateUserMessageParams struct {
+type AddToInboxParams struct {
 	UserID    int64
 	MessageID int64
 }
 
-func (q *Queries) CreateUserMessage(ctx context.Context, arg CreateUserMessageParams) error {
-	_, err := q.db.ExecContext(ctx, createUserMessage, arg.UserID, arg.MessageID)
-	return err
-}
-
-const createUserMessagesForAll = `-- name: CreateUserMessagesForAll :exec
-INSERT INTO User_Message ("user_id", "message_id")
-SELECT "id", CAST(?1 AS INTEGER) FROM User
-`
-
-func (q *Queries) CreateUserMessagesForAll(ctx context.Context, messageID int64) error {
-	_, err := q.db.ExecContext(ctx, createUserMessagesForAll, messageID)
+func (q *Queries) AddToInbox(ctx context.Context, arg AddToInboxParams) error {
+	_, err := q.db.ExecContext(ctx, addToInbox, arg.UserID, arg.MessageID)
 	return err
 }
 
@@ -57,53 +57,28 @@ func (q *Queries) DismissGroup(ctx context.Context, arg DismissGroupParams) erro
 	return err
 }
 
-const getUserMessages = `-- name: GetUserMessages :many
-SELECT user_message.user_id, user_message.message_id, user_message.read_at, user_message.dismissed_at, message.id, message.source_id, message.title, message.body, message.link, message.priority, message.group_key, message.created_at
-FROM User_Message
-JOIN Message ON User_Message."message_id" = Message."id"
-WHERE User_Message."user_id" = ?
-ORDER BY User_Message."message_id" DESC
+const dismissMessage = `-- name: DismissMessage :one
+UPDATE User_Message
+SET "dismissed_at" = CURRENT_TIMESTAMP
+WHERE "user_id" = ? AND "message_id" = ?
+RETURNING user_id, message_id, read_at, dismissed_at
 `
 
-type GetUserMessagesRow struct {
-	UserMessage UserMessage
-	Message     Message
+type DismissMessageParams struct {
+	UserID    int64
+	MessageID int64
 }
 
-func (q *Queries) GetUserMessages(ctx context.Context, userID int64) ([]GetUserMessagesRow, error) {
-	rows, err := q.db.QueryContext(ctx, getUserMessages, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetUserMessagesRow
-	for rows.Next() {
-		var i GetUserMessagesRow
-		if err := rows.Scan(
-			&i.UserMessage.UserID,
-			&i.UserMessage.MessageID,
-			&i.UserMessage.ReadAt,
-			&i.UserMessage.DismissedAt,
-			&i.Message.ID,
-			&i.Message.SourceID,
-			&i.Message.Title,
-			&i.Message.Body,
-			&i.Message.Link,
-			&i.Message.Priority,
-			&i.Message.GroupKey,
-			&i.Message.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) DismissMessage(ctx context.Context, arg DismissMessageParams) (UserMessage, error) {
+	row := q.db.QueryRowContext(ctx, dismissMessage, arg.UserID, arg.MessageID)
+	var i UserMessage
+	err := row.Scan(
+		&i.UserID,
+		&i.MessageID,
+		&i.ReadAt,
+		&i.DismissedAt,
+	)
+	return i, err
 }
 
 const listGroupMessages = `-- name: ListGroupMessages :many
@@ -174,7 +149,7 @@ FROM (
     FROM User_Message AS um
     JOIN Message AS m ON m."id" = um."message_id"
     WHERE um."user_id" = ? AND um."dismissed_at" IS NULL
-    GROUP BY m."group_key" AND m."source_id"
+    GROUP BY m."group_key", m."source_id"
 ) AS grouped
 JOIN Message ON Message."id" = grouped.latest_id
 ORDER BY grouped.latest_id DESC
@@ -220,44 +195,69 @@ func (q *Queries) ListInboxGroups(ctx context.Context, userID int64) ([]ListInbo
 	return items, nil
 }
 
-const updateUserMessageDismissedAt = `-- name: UpdateUserMessageDismissedAt :one
-UPDATE User_Message
-SET "dismissed_at" = CURRENT_TIMESTAMP
-WHERE "user_id" = ? AND "message_id" = ?
-RETURNING user_id, message_id, read_at, dismissed_at
+const listUserMessages = `-- name: ListUserMessages :many
+SELECT user_message.user_id, user_message.message_id, user_message.read_at, user_message.dismissed_at, message.id, message.source_id, message.title, message.body, message.link, message.priority, message.group_key, message.created_at
+FROM User_Message
+JOIN Message ON User_Message."message_id" = Message."id"
+WHERE User_Message."user_id" = ?
+ORDER BY User_Message."message_id" DESC
 `
 
-type UpdateUserMessageDismissedAtParams struct {
-	UserID    int64
-	MessageID int64
+type ListUserMessagesRow struct {
+	UserMessage UserMessage
+	Message     Message
 }
 
-func (q *Queries) UpdateUserMessageDismissedAt(ctx context.Context, arg UpdateUserMessageDismissedAtParams) (UserMessage, error) {
-	row := q.db.QueryRowContext(ctx, updateUserMessageDismissedAt, arg.UserID, arg.MessageID)
-	var i UserMessage
-	err := row.Scan(
-		&i.UserID,
-		&i.MessageID,
-		&i.ReadAt,
-		&i.DismissedAt,
-	)
-	return i, err
+func (q *Queries) ListUserMessages(ctx context.Context, userID int64) ([]ListUserMessagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUserMessages, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserMessagesRow
+	for rows.Next() {
+		var i ListUserMessagesRow
+		if err := rows.Scan(
+			&i.UserMessage.UserID,
+			&i.UserMessage.MessageID,
+			&i.UserMessage.ReadAt,
+			&i.UserMessage.DismissedAt,
+			&i.Message.ID,
+			&i.Message.SourceID,
+			&i.Message.Title,
+			&i.Message.Body,
+			&i.Message.Link,
+			&i.Message.Priority,
+			&i.Message.GroupKey,
+			&i.Message.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const updateUserMessageReadAt = `-- name: UpdateUserMessageReadAt :one
+const markMessageRead = `-- name: MarkMessageRead :one
 UPDATE User_Message
 SET "read_at" = CURRENT_TIMESTAMP
 WHERE "user_id" = ? AND "message_id" = ?
 RETURNING user_id, message_id, read_at, dismissed_at
 `
 
-type UpdateUserMessageReadAtParams struct {
+type MarkMessageReadParams struct {
 	UserID    int64
 	MessageID int64
 }
 
-func (q *Queries) UpdateUserMessageReadAt(ctx context.Context, arg UpdateUserMessageReadAtParams) (UserMessage, error) {
-	row := q.db.QueryRowContext(ctx, updateUserMessageReadAt, arg.UserID, arg.MessageID)
+func (q *Queries) MarkMessageRead(ctx context.Context, arg MarkMessageReadParams) (UserMessage, error) {
+	row := q.db.QueryRowContext(ctx, markMessageRead, arg.UserID, arg.MessageID)
 	var i UserMessage
 	err := row.Scan(
 		&i.UserID,

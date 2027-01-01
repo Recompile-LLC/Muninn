@@ -7,7 +7,7 @@ import (
 	"app.recompile.muninn/internal/auth"
 )
 
-func (s *Server) setupAuthentication() {
+func (s *Server) setupAuth() {
 	a, err := auth.NewService(s.db, s.queries, s.config)
 	if err != nil {
 		slog.Error("Failed to setup authentication configuration", "Error", err)

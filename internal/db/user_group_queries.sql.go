@@ -9,7 +9,7 @@ import (
 	"context"
 )
 
-const addUserToGroup = `-- name: AddUserToGroup :exec
+const addUserGroup = `-- name: AddUserGroup :exec
 INSERT INTO User_Group (
     "user_id", "group_name"
 ) VALUES (
@@ -17,22 +17,22 @@ INSERT INTO User_Group (
 )
 `
 
-type AddUserToGroupParams struct {
+type AddUserGroupParams struct {
 	UserID    int64
 	GroupName string
 }
 
-func (q *Queries) AddUserToGroup(ctx context.Context, arg AddUserToGroupParams) error {
-	_, err := q.db.ExecContext(ctx, addUserToGroup, arg.UserID, arg.GroupName)
+func (q *Queries) AddUserGroup(ctx context.Context, arg AddUserGroupParams) error {
+	_, err := q.db.ExecContext(ctx, addUserGroup, arg.UserID, arg.GroupName)
 	return err
 }
 
-const removeGroupsFromUser = `-- name: RemoveGroupsFromUser :exec
+const removeUserGroups = `-- name: RemoveUserGroups :exec
 DELETE FROM User_Group
 WHERE "user_id" = ?
 `
 
-func (q *Queries) RemoveGroupsFromUser(ctx context.Context, userID int64) error {
-	_, err := q.db.ExecContext(ctx, removeGroupsFromUser, userID)
+func (q *Queries) RemoveUserGroups(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, removeUserGroups, userID)
 	return err
 }

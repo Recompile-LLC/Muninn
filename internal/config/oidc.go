@@ -4,7 +4,7 @@ type OIDC struct {
 	IssuerURL    string
 	ClientID     string
 	ClientSecret string
-	AuthTTL      int
+	SessionTTL   int
 }
 
 func loadOIDC(l *loader) OIDC {
@@ -12,6 +12,6 @@ func loadOIDC(l *loader) OIDC {
 		IssuerURL:    l.loadRequired("MN_OIDC_ISSUER_URL"),
 		ClientID:     l.loadRequired("MN_OIDC_CLIENT_ID"),
 		ClientSecret: l.loadRequired("MN_OIDC_CLIENT_SECRET"),
-		AuthTTL:      l.loadIntOrDefault("MN_AUTH_TTL", 3600),
+		SessionTTL:   l.loadIntOrDefault("MN_SESSION_TTL", 3600),
 	}
 }

@@ -5,14 +5,20 @@ import (
 	"fmt"
 )
 
-var ErrEmptyEnvironmentValue = errors.New("Key was provided with an empty value")
+var ErrEmptyValue = errors.New("Key was provided with an empty value")
 
-func emptyEnvironmentValueError(key string) error {
-	return fmt.Errorf("%s: %w", key, ErrEmptyEnvironmentValue)
+func emptyValueError(key string) error {
+	return fmt.Errorf("%s: %w", key, ErrEmptyValue)
 }
 
-var ErrExpectedInteger = errors.New("Key was provided with a non-integer value")
+var ErrNotInteger = errors.New("Key was provided with a non-integer value")
 
-func expectedIntegerValueError(key string) error {
-	return fmt.Errorf("%s: %w", key, ErrExpectedInteger)
+func notIntegerError(key string) error {
+	return fmt.Errorf("%s: %w", key, ErrNotInteger)
+}
+
+var errNotInEnvironment = errors.New("Value not found in environment")
+
+func notInEnvironmentError(key string) error {
+	return fmt.Errorf("%s: %w", key, errNotInEnvironment)
 }

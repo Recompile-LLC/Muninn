@@ -1,5 +1,5 @@
 
--- name: FindUser :one
+-- name: UserByIdentity :one
 SELECT * FROM User
 WHERE "issuer" = ? AND "subject" = ?;
 
@@ -11,7 +11,7 @@ INSERT INTO User (
 )
 RETURNING *;
 
--- name: UpdateUserFromProvider :one
+-- name: UpdateUserProfile :one
 UPDATE User
 SET "email" = ?, "display_name" = ?
 WHERE id = ?

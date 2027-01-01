@@ -1,4 +1,4 @@
-package wp
+package push
 
 import (
 	"encoding/json"
@@ -10,19 +10,19 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-var UserSub webpush.Subscription
+var userSub webpush.Subscription
 
-func (web WebPush) RegisterWPHandlers(router chi.Router) {
-	router.HandleFunc("GET /vapid_public_key", web.handleVapidPublicKey)
-	router.HandleFunc("POST /subscribe", web.handleSubscribe)
+func (h Handler) RegisterRoutes(router chi.Router) {
+	router.HandleFunc("GET /vapid_public_key", h.handleVAPIDPublicKey)
+	router.HandleFunc("POST /subscribe", h.handleSubscribe)
 }
 
-func (web WebPush) handleVapidPublicKey(w http.ResponseWriter, r *http.Request) {
+func (h Handler) handleVAPIDPublicKey(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprintln(w, web.Config.VapidPublicKey)
+	fmt.Fprintln(w, h.Config.VAPIDPublicKey)
 }
 
-func (web WebPush) handleSubscribe(w http.ResponseWriter, r *http.Request) {
+func (h Handler) handleSubscribe(w http.ResponseWriter, r *http.Request) {
 	s := webpush.Subscription{}
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
@@ -45,5 +45,5 @@ func (web WebPush) handleSubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	UserSub = s
+	userSub = s
 }
