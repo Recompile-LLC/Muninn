@@ -1,9 +1,10 @@
 package config
 
 type Config struct {
-	OIDC   OIDC
-	Server Server
-	Push   Push
+	OIDC          OIDC
+	Server        Server
+	Push          Push
+	Notifications Notifications
 }
 
 func LoadConfig() (Config, error) {
@@ -12,6 +13,7 @@ func LoadConfig() (Config, error) {
 	oidc := loadOIDC(&l)
 	server := loadServer(&l)
 	push := loadPush(&l, server.DataDir)
+	notif := loadNotifications(&l)
 
 	err := l.err()
 	if err != nil {
@@ -19,8 +21,9 @@ func LoadConfig() (Config, error) {
 	}
 
 	return Config{
-		OIDC:   oidc,
-		Server: server,
-		Push:   push,
+		OIDC:          oidc,
+		Server:        server,
+		Push:          push,
+		Notifications: notif,
 	}, nil
 }

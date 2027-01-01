@@ -6,6 +6,7 @@ import (
 	"app.recompile.muninn/internal/auth"
 	"app.recompile.muninn/internal/config"
 	"app.recompile.muninn/internal/db"
+	"app.recompile.muninn/internal/ingest"
 	"app.recompile.muninn/internal/notify"
 	"app.recompile.muninn/internal/push"
 	"app.recompile.muninn/internal/sources"
@@ -21,6 +22,7 @@ type Server struct {
 	router   *chi.Mux
 	push     push.Handler
 	sources  sources.Handler
+	ingest   ingest.Handler
 }
 
 func main() {
@@ -34,6 +36,7 @@ func main() {
 	defer server.db.Close()
 	server.setupAuth()
 	server.setupSources()
+	server.setupIngest()
 	server.setupPush()
 	server.serve()
 }

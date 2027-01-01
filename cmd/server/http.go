@@ -4,9 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"time"
 
-	"app.recompile.muninn/internal/notify"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -19,9 +17,10 @@ func (s *Server) serve() {
 	// Public
 	s.auth.RegisterRoutes(s.router)
 	s.router.Handle("/*", files)
-	s.router.Post("/api/notify", s.handleTestNotify)
 
+	// Package Managed
 	s.sources.RegisterRoutes(s.router)
+	s.ingest.RegisterRoutes(s.router)
 
 	// Protected
 	s.router.Group(func(r chi.Router) {
@@ -33,26 +32,4 @@ func (s *Server) serve() {
 	port := strconv.Itoa(s.config.Server.Port)
 	slog.Info("Starting service on port " + port)
 	slog.Error(http.ListenAndServe(":"+port, s.router).Error())
-}
-
-func (s *Server) handleTestNotify(w http.ResponseWriter, r *http.Request) {
-	n := notify.Notification{}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "Invalid form data", http.StatusBadRequest)
-		return
-	}
-
-	n = notify.Notification{
-		Title: r.FormValue("title"),
-		Body:  r.FormValue("message"),
-		Delay: 5,
-	}
-
-	time.Sleep(time.Duration(n.Delay) * time.Second)
-
-	err := s.notifier.Send(n)
-	if err != nil {
-		slog.Error("Error sending message: ", "error", err.Error())
-		http.Error(w, err.Error(), http.StatusBadRequest)
-	}
 }
